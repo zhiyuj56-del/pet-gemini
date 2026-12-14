@@ -881,7 +881,25 @@ async function listMessageThreads(userId) {
   const sb = requireSupabase();
   const { data, error } = await sb.from("message_threads").select(THREAD_SELECT).eq("user_id", userId).order("updated_at", { ascending: false });
   if (error) throw error;
-  return data.map(mapMessageThread);
+  const threads = data.map(mapMessageThread);
+  const missingPetIds = Array.from(
+    new Set(threads.filter((t) => t.petName === "\u5F85\u9886\u517B\u5BA0\u7269").map((t) => t.petId))
+  );
+  if (missingPetIds.length > 0) {
+    const { data: adminPets } = await sb.from("admin_pets").select("id, name").in("id", missingPetIds);
+    if (adminPets && adminPets.length > 0) {
+      const nameMap = new Map(
+        adminPets.map((p) => [p.id, p.name])
+      );
+      for (const thread of threads) {
+        const realName = nameMap.get(thread.petId);
+        if (realName) {
+          thread.petName = realName;
+        }
+      }
+    }
+  }
+  return threads;
 }
 async function getBootstrapData(userId, isAuthenticated) {
   await ensureSeeded();
@@ -1613,6 +1631,12 @@ function createApp() {
       res.sendStatus(204);
       return;
     }
+    next();
+  });
+  app2.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
     next();
   });
   app2.use("/api", authContextMiddleware);

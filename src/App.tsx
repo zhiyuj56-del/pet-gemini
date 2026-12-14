@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DiscoverScreen } from './components/DiscoverScreen';
 import { MyAdoptionsScreen } from './components/MyAdoptionsScreen';
 import { PetDetailScreen } from './components/PetDetailScreen';
@@ -18,6 +18,8 @@ import {
   ScreenRoute,
   UserProfile,
 } from './types/adoption';
+
+const AUTO_SYNC_INTERVAL_MS = 3500;
 
 function upsertThread(prev: MessageThread[], thread: MessageThread): MessageThread[] {
   return [thread, ...prev.filter((t) => t.id !== thread.id)];
@@ -58,47 +60,159 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [backendNotice, setBackendNotice] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-  };
+  const routeRef = useRef<ScreenRoute>(route);
+  const selectedPetIdRef = useRef<string>(selectedPetId);
+  const pendingMutationsRef = useRef<number>(0);
+  const isSyncingRef = useRef<boolean>(false);
+  const hasHydratedRef = useRef<boolean>(false);
+  const snapshotsRef = useRef({
+    pets: '',
+    petIds: [] as string[],
+    favorites: '',
+    applications: '',
+    threads: '',
+    user: '',
+  });
 
   useEffect(() => {
-    let active = true;
-    (async () => {
+    routeRef.current = route;
+  }, [route]);
+
+  useEffect(() => {
+    selectedPetIdRef.current = selectedPetId;
+  }, [selectedPetId]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+  }, []);
+
+  const syncFromServer = useCallback(
+    async (isInitial = false) => {
+      if (!isInitial && (pendingMutationsRef.current > 0 || isSyncingRef.current)) {
+        return;
+      }
+      isSyncingRef.current = true;
       try {
         const data = await api.fetchBootstrap();
-        if (!active) return;
-        if (data.pets.length > 0) {
+        if (!isInitial && pendingMutationsRef.current > 0) {
+          return;
+        }
+
+        const nextPetsJson = JSON.stringify(data.pets);
+        const nextFavJson = JSON.stringify(data.favoriteIds);
+        const nextAppsJson = JSON.stringify(data.applications);
+        const nextThreadsJson = JSON.stringify(data.messageThreads);
+        const nextUserJson = JSON.stringify(data.user);
+
+        const prevPetIds = snapshotsRef.current.petIds;
+        const nextPetIds = data.pets.map((p) => p.id);
+
+        if (nextPetsJson !== snapshotsRef.current.pets) {
           setPets(data.pets);
-          setSelectedPetId((prev) =>
-            data.pets.some((p) => p.id === prev) ? prev : data.pets[0].id
-          );
+
+          if (hasHydratedRef.current) {
+            const addedCount = nextPetIds.filter((id) => !prevPetIds.includes(id)).length;
+            const removedCount = prevPetIds.filter((id) => !nextPetIds.includes(id)).length;
+
+            if (
+              routeRef.current === 'detail' &&
+              !nextPetIds.includes(selectedPetIdRef.current)
+            ) {
+              setRoute('discover');
+              showToast('当前查看的宠物已被领养或已下线，已为您返回发现页');
+            } else if (addedCount > 0) {
+              showToast(`发现页已自动同步新增 ${addedCount} 只待领养毛孩子`);
+            } else if (removedCount > 0 && routeRef.current === 'discover') {
+              showToast('宠物上线状态已实时更新');
+            }
+          }
+
+          if (data.pets.length > 0) {
+            setSelectedPetId((prev) =>
+              data.pets.some((p) => p.id === prev) ? prev : data.pets[0].id
+            );
+          }
+
+          snapshotsRef.current.pets = nextPetsJson;
+          snapshotsRef.current.petIds = nextPetIds;
         }
-        setFavoriteIds(data.favoriteIds);
-        setApplications(data.applications);
-        setMessageThreads(data.messageThreads);
-        setUser(data.user);
-        if (data.user.selectedDistrict) {
-          setSelectedDistrict(data.user.selectedDistrict);
+
+        if (nextFavJson !== snapshotsRef.current.favorites) {
+          setFavoriteIds(data.favoriteIds);
+          snapshotsRef.current.favorites = nextFavJson;
         }
+
+        if (nextAppsJson !== snapshotsRef.current.applications) {
+          setApplications(data.applications);
+          snapshotsRef.current.applications = nextAppsJson;
+        }
+
+        if (nextThreadsJson !== snapshotsRef.current.threads) {
+          setMessageThreads(data.messageThreads);
+          snapshotsRef.current.threads = nextThreadsJson;
+        }
+
+        if (nextUserJson !== snapshotsRef.current.user) {
+          setUser(data.user);
+          if (data.user.selectedDistrict) {
+            setSelectedDistrict(data.user.selectedDistrict);
+          }
+          snapshotsRef.current.user = nextUserJson;
+        }
+
+        hasHydratedRef.current = true;
         setBackendNotice(null);
       } catch (err) {
-        if (!active) return;
-        const msg = err instanceof Error ? err.message : '后端连接失败';
-        setBackendNotice(msg);
+        if (isInitial) {
+          const msg = err instanceof Error ? err.message : '后端连接失败';
+          setBackendNotice(msg);
+        }
+      } finally {
+        isSyncingRef.current = false;
       }
-    })();
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    void syncFromServer(true);
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncFromServer(false);
+      }
+    }, AUTO_SYNC_INTERVAL_MS);
+
+    const handleWakeSync = () => {
+      if (document.visibilityState === 'visible') {
+        void syncFromServer(false);
+      }
+    };
+
+    window.addEventListener('focus', handleWakeSync);
+    document.addEventListener('visibilitychange', handleWakeSync);
 
     return () => {
-      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleWakeSync);
+      document.removeEventListener('visibilitychange', handleWakeSync);
     };
-  }, []);
+  }, [syncFromServer]);
 
   useEffect(() => {
     if (!toastMessage) return;
     const timer = window.setTimeout(() => setToastMessage(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
+
+  const withMutation = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    pendingMutationsRef.current += 1;
+    try {
+      return await fn();
+    } finally {
+      pendingMutationsRef.current = Math.max(0, pendingMutationsRef.current - 1);
+    }
+  };
 
   const unreadMessageCount = messageThreads.reduce(
     (sum, t) => sum + t.unreadCount,
@@ -110,7 +224,7 @@ export default function App() {
       prev.map((t) => (t.id === threadId ? { ...t, unreadCount: 0 } : t))
     );
     try {
-      await api.markThreadAsRead(threadId);
+      await withMutation(() => api.markThreadAsRead(threadId));
     } catch {
       // ignore non-critical read state sync error
     }
@@ -126,8 +240,9 @@ export default function App() {
       showToast(`已切换至 ${district}`);
     }
     try {
-      const res = await api.updateProfile({ selectedDistrict: district });
+      const res = await withMutation(() => api.updateProfile({ selectedDistrict: district }));
       setUser(res.user);
+      snapshotsRef.current.user = JSON.stringify(res.user);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '地区同步失败');
     }
@@ -142,7 +257,7 @@ export default function App() {
 
   const handleOpenPetMessages = async (petId: string) => {
     try {
-      const { thread } = await api.ensureThreadForPet(petId);
+      const { thread } = await withMutation(() => api.ensureThreadForPet(petId));
       setMessageThreads((prev) => upsertThread(prev, thread));
       setActiveThreadId(thread.id);
       await markThreadAsRead(thread.id);
@@ -176,10 +291,12 @@ export default function App() {
     );
 
     try {
-      const res = await api.sendThreadMessage(threadId, content);
-      setMessageThreads((prev) =>
-        prev.map((t) => (t.id === threadId ? res.thread : t))
-      );
+      const res = await withMutation(() => api.sendThreadMessage(threadId, content));
+      setMessageThreads((prev) => {
+        const next = prev.map((t) => (t.id === threadId ? res.thread : t));
+        snapshotsRef.current.threads = JSON.stringify(next);
+        return next;
+      });
     } catch (err) {
       setMessageThreads((prev) =>
         prev.map((t) =>
@@ -194,8 +311,12 @@ export default function App() {
 
   const handleSendShelterMessageFromDetail = async (petId: string, content: string) => {
     try {
-      const res = await api.sendQuickPetMessage(petId, content);
-      setMessageThreads((prev) => upsertThread(prev, res.thread));
+      const res = await withMutation(() => api.sendQuickPetMessage(petId, content));
+      setMessageThreads((prev) => {
+        const next = upsertThread(prev, res.thread);
+        snapshotsRef.current.threads = JSON.stringify(next);
+        return next;
+      });
     } catch (err) {
       showToast(err instanceof Error ? err.message : '发送留言失败');
     }
@@ -204,8 +325,9 @@ export default function App() {
   const handleToggleFavorite = async (petId: string) => {
     const pet = pets.find((p) => p.id === petId);
     try {
-      const res = await api.toggleFavorite(petId);
+      const res = await withMutation(() => api.toggleFavorite(petId));
       setFavoriteIds(res.favoriteIds);
+      snapshotsRef.current.favorites = JSON.stringify(res.favoriteIds);
       if (pet) {
         showToast(res.favorited ? `已收藏「${pet.name}」` : `已将「${pet.name}」移出收藏`);
       }
@@ -228,9 +350,19 @@ export default function App() {
   ) => {
     const pet = pets.find((p) => p.id === petId);
     try {
-      const res = await api.submitApplication({ petId, housing, experience });
-      setApplications((prev) => upsertApplication(prev, res.application));
-      setMessageThreads((prev) => upsertThread(prev, res.thread));
+      const res = await withMutation(() =>
+        api.submitApplication({ petId, housing, experience })
+      );
+      setApplications((prev) => {
+        const next = upsertApplication(prev, res.application);
+        snapshotsRef.current.applications = JSON.stringify(next);
+        return next;
+      });
+      setMessageThreads((prev) => {
+        const next = upsertThread(prev, res.thread);
+        snapshotsRef.current.threads = JSON.stringify(next);
+        return next;
+      });
       setMyAdoptionsTab('progress');
       setRoute('my-adoptions');
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -243,9 +375,17 @@ export default function App() {
   const handleBookMeeting = async (petId: string, slot: string, note: string) => {
     const pet = pets.find((p) => p.id === petId);
     try {
-      const res = await api.bookMeeting({ petId, slot, note });
-      setApplications((prev) => upsertApplication(prev, res.application));
-      setMessageThreads((prev) => upsertThread(prev, res.thread));
+      const res = await withMutation(() => api.bookMeeting({ petId, slot, note }));
+      setApplications((prev) => {
+        const next = upsertApplication(prev, res.application);
+        snapshotsRef.current.applications = JSON.stringify(next);
+        return next;
+      });
+      setMessageThreads((prev) => {
+        const next = upsertThread(prev, res.thread);
+        snapshotsRef.current.threads = JSON.stringify(next);
+        return next;
+      });
       showToast(`已预约 ${slot} 与「${pet?.name ?? '宠物'}」见面`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '预约见面失败');
@@ -254,9 +394,17 @@ export default function App() {
 
   const handleConfirmMeeting = async (applicationId: string, slot: string) => {
     try {
-      const res = await api.confirmMeeting(applicationId, slot);
-      setApplications((prev) => upsertApplication(prev, res.application));
-      setMessageThreads((prev) => upsertThread(prev, res.thread));
+      const res = await withMutation(() => api.confirmMeeting(applicationId, slot));
+      setApplications((prev) => {
+        const next = upsertApplication(prev, res.application);
+        snapshotsRef.current.applications = JSON.stringify(next);
+        return next;
+      });
+      setMessageThreads((prev) => {
+        const next = upsertThread(prev, res.thread);
+        snapshotsRef.current.threads = JSON.stringify(next);
+        return next;
+      });
       showToast(`已确认见面时间：${slot}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '确认见面时间失败');
@@ -267,9 +415,17 @@ export default function App() {
     const targetApp = applications.find((a) => a.id === applicationId);
     const pet = targetApp ? pets.find((p) => p.id === targetApp.petId) : undefined;
     try {
-      const res = await api.completeAdoption(applicationId);
-      setApplications((prev) => upsertApplication(prev, res.application));
-      setMessageThreads((prev) => upsertThread(prev, res.thread));
+      const res = await withMutation(() => api.completeAdoption(applicationId));
+      setApplications((prev) => {
+        const next = upsertApplication(prev, res.application);
+        snapshotsRef.current.applications = JSON.stringify(next);
+        return next;
+      });
+      setMessageThreads((prev) => {
+        const next = upsertThread(prev, res.thread);
+        snapshotsRef.current.threads = JSON.stringify(next);
+        return next;
+      });
       showToast(`「${pet?.name ?? '毛孩子'}」领养成功！工作人员已发来确认消息`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '确认领养失败');
@@ -278,8 +434,12 @@ export default function App() {
 
   const handleWithdrawApplication = async (applicationId: string) => {
     try {
-      await api.withdrawApplication(applicationId);
-      setApplications((prev) => prev.filter((a) => a.id !== applicationId));
+      await withMutation(() => api.withdrawApplication(applicationId));
+      setApplications((prev) => {
+        const next = prev.filter((a) => a.id !== applicationId);
+        snapshotsRef.current.applications = JSON.stringify(next);
+        return next;
+      });
       showToast('已撤回该条领养申请');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '撤回申请失败');
@@ -292,18 +452,24 @@ export default function App() {
     code: string,
     mode: 'login' | 'register'
   ) => {
-    const res = await api.loginOrRegister({
-      name,
-      phone,
-      code,
-      mode,
-      selectedDistrict,
-    });
+    const res = await withMutation(() =>
+      api.loginOrRegister({
+        name,
+        phone,
+        code,
+        mode,
+        selectedDistrict,
+      })
+    );
     setAuthToken(res.token);
     setUser(res.user);
     setFavoriteIds(res.favoriteIds);
     setApplications(res.applications);
     setMessageThreads(res.messageThreads);
+    snapshotsRef.current.user = JSON.stringify(res.user);
+    snapshotsRef.current.favorites = JSON.stringify(res.favoriteIds);
+    snapshotsRef.current.applications = JSON.stringify(res.applications);
+    snapshotsRef.current.threads = JSON.stringify(res.messageThreads);
     if (res.user.selectedDistrict) {
       setSelectedDistrict(res.user.selectedDistrict);
     }
@@ -319,15 +485,16 @@ export default function App() {
 
   const handleUpdateUser = async (name: string, phone: string) => {
     try {
-      const res = await api.updateProfile({ name, phone });
+      const res = await withMutation(() => api.updateProfile({ name, phone }));
       setUser(res.user);
+      snapshotsRef.current.user = JSON.stringify(res.user);
       showToast('实名领养人资料已更新');
     } catch (err) {
       showToast(err instanceof Error ? err.message : '更新资料失败');
     }
   };
 
-  const activePet = pets.find((p) => p.id === selectedPetId) || pets[0];
+  const activePet = pets.find((p) => p.id === selectedPetId) || pets[0] || INITIAL_PETS[0];
   const existingAppForActivePet = applications.find(
     (app) => app.petId === activePet.id
   );

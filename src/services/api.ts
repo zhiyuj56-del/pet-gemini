@@ -33,6 +33,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
   }
+  if (!headers.has('Cache-Control')) {
+    headers.set('Cache-Control', 'no-cache');
+  }
   const token = getAuthToken();
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
@@ -40,6 +43,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   const res = await fetch(`/api${path}`, {
     ...init,
+    cache: 'no-store',
     headers,
   });
 

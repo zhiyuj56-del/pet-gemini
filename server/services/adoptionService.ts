@@ -158,7 +158,29 @@ export async function listMessageThreads(userId: string): Promise<MessageThread[
     .eq('user_id', userId)
     .order('updated_at', { ascending: false });
   if (error) throw error;
-  return (data as MessageThreadRow[]).map(mapMessageThread);
+
+  const threads = (data as MessageThreadRow[]).map(mapMessageThread);
+  const missingPetIds = Array.from(
+    new Set(threads.filter((t) => t.petName === '待领养宠物').map((t) => t.petId))
+  );
+  if (missingPetIds.length > 0) {
+    const { data: adminPets } = await sb
+      .from('admin_pets')
+      .select('id, name')
+      .in('id', missingPetIds);
+    if (adminPets && adminPets.length > 0) {
+      const nameMap = new Map(
+        (adminPets as { id: string; name: string }[]).map((p) => [p.id, p.name])
+      );
+      for (const thread of threads) {
+        const realName = nameMap.get(thread.petId);
+        if (realName) {
+          thread.petName = realName;
+        }
+      }
+    }
+  }
+  return threads;
 }
 
 export async function getBootstrapData(userId: string, isAuthenticated: boolean) {

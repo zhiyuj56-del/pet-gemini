@@ -33,6 +33,14 @@ export function createApp() {
     next();
   });
 
+  // Disable HTTP/CDN caching on dynamic API responses so mobile polling always sees fresh state
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
+
   // Attach user auth context (JWT token or demo user fallback)
   app.use('/api', authContextMiddleware);
 
