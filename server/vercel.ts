@@ -1,4 +1,4 @@
-import { attachErrorHandler, createApp } from '../server/app';
+import { attachErrorHandler, createApp } from './app';
 
 const app = createApp();
 attachErrorHandler(app);
