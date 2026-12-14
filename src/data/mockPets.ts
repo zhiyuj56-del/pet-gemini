@@ -1,0 +1,338 @@
+import {
+  AdoptionApplication,
+  MessageThread,
+  Pet,
+  ShelterInfo,
+} from '../types/adoption';
+
+export const WELCOME_HERO_IMAGE = '/src/assets/images/welcome-hero.jpg';
+
+export const SHELTER_AVATAR_IMAGE = '/src/assets/images/shelter-avatar.jpg';
+
+export const BEIJING_DISTRICTS = [
+  '北京 · 朝阳区',
+  '北京 · 海淀区',
+  '北京 · 东城区',
+  '北京 · 西城区',
+  '北京 · 顺义区',
+  '北京 · 通州区',
+];
+
+const SHELTERS: Record<string, ShelterInfo> = {
+  sunshine: {
+    id: 'shelter-sunshine',
+    name: '阳光小院救助站',
+    avatarUrl: SHELTER_AVATAR_IMAGE,
+    district: '朝阳区',
+    adoptedCount: 128,
+    verified: true,
+    responseTime: '平均 30 分钟内回复',
+    address: '北京市朝阳区高碑店文化新大街 18 号院',
+    phone: '010-6579-XXXX',
+  },
+  cityHome: {
+    id: 'shelter-city-home',
+    name: '城市流浪动物之家',
+    avatarUrl: SHELTER_AVATAR_IMAGE,
+    district: '海淀区',
+    adoptedCount: 215,
+    verified: true,
+    responseTime: '平均 1 小时内回复',
+    address: '北京市海淀区四季青杏石口路 32 号',
+    phone: '010-8843-XXXX',
+  },
+  zhaomu: {
+    id: 'shelter-zhaomu',
+    name: '朝暮宠物庇护所',
+    avatarUrl: SHELTER_AVATAR_IMAGE,
+    district: '顺义区',
+    adoptedCount: 94,
+    verified: true,
+    responseTime: '当日内回复',
+    address: '北京市顺义区后沙峪安富街 9 号',
+    phone: '010-8049-XXXX',
+  },
+  warmHeart: {
+    id: 'shelter-warm-heart',
+    name: '暖心动物保护协会',
+    avatarUrl: SHELTER_AVATAR_IMAGE,
+    district: '东城区',
+    adoptedCount: 162,
+    verified: true,
+    responseTime: '平均 45 分钟内回复',
+    address: '北京市东城区和平里东街 11 号',
+    phone: '010-6421-XXXX',
+  },
+};
+
+export const PET_IMAGE_URLS = {
+  niangao: '/src/assets/images/pet-niangao.jpg',
+  doubao: '/src/assets/images/pet-doubao.jpg',
+  meiqiu: '/src/assets/images/pet-meiqiu.jpg',
+  naicha: '/src/assets/images/pet-naicha.jpg',
+  zhima: '/src/assets/images/pet-zhima.jpg',
+};
+
+export const INITIAL_PETS: Pet[] = [
+  {
+    id: 'niangao',
+    name: '年糕',
+    species: 'cat',
+    breed: '橘白中华田园猫',
+    age: '1岁半',
+    gender: '男生',
+    shortGender: '公',
+    weight: '4.2 kg',
+    distance: '1.2 km',
+    distanceKm: 1.2,
+    imageUrl: PET_IMAGE_URLS.niangao,
+    gallery: [
+      PET_IMAGE_URLS.niangao,
+      WELCOME_HERO_IMAGE,
+      PET_IMAGE_URLS.niangao,
+    ],
+    urgent: true,
+    urgentLabel: '亲人粘人 · 急寻新家',
+    healthBadge: '已绝育',
+    neutered: true,
+    vaccinated: true,
+    dewormed: true,
+    summary: '已完成三联疫苗与绝育，性格温和不挑食，适合首次养猫家庭。',
+    story:
+      '年糕今年十月在朝阳区一处老旧小区被志愿者救助。它非常亲人，喜欢在人工作时安静趴在旁边打盹，会熟练使用豆腐猫砂，不挑食也不乱抓家具。希望能找到有封窗条件、科学喂养的北京本地家庭。',
+    district: '朝阳区',
+    isSpotlight: true,
+    shelter: SHELTERS.sunshine,
+    healthAttributes: [
+      { icon: 'verified', title: '三联疫苗', subtitle: '已接种齐全', verified: true },
+      { icon: 'health_and_safety', title: '绝育手术', subtitle: '已完成恢复', verified: true },
+      { icon: 'medical_services', title: '体内外驱虫', subtitle: '每月按时', verified: true },
+    ],
+    requirements: [
+      '北京本地稳定住所，全屋阳台及窗户已封网',
+      '接受领养前线下见面及领养后前3个月照片回访',
+    ],
+  },
+  {
+    id: 'doubao',
+    name: '豆包',
+    species: 'dog',
+    breed: '柯基串串',
+    age: '1岁半',
+    gender: '男生',
+    shortGender: '公',
+    weight: '9.8 kg',
+    distance: '1.8 km',
+    distanceKm: 1.8,
+    imageUrl: PET_IMAGE_URLS.doubao,
+    gallery: [
+      PET_IMAGE_URLS.doubao,
+      WELCOME_HERO_IMAGE,
+      PET_IMAGE_URLS.doubao,
+    ],
+    urgent: false,
+    healthBadge: '已绝育',
+    neutered: true,
+    vaccinated: true,
+    dewormed: true,
+    summary: '性格开朗听话，定点如厕习惯良好，适合都市陪伴型家庭。',
+    story:
+      '豆包性格温顺活泼，见到陌生人也会热情摇尾巴，已学会坐下、握手和牵引随行。每天早晚各散步半小时即可满足运动需求，对小朋友和其他小动物都很友好。',
+    district: '海淀区',
+    shelter: SHELTERS.cityHome,
+    healthAttributes: [
+      { icon: 'verified', title: '联苗狂犬', subtitle: '已接种齐全', verified: true },
+      { icon: 'health_and_safety', title: '绝育手术', subtitle: '已完成恢复', verified: true },
+      { icon: 'medical_services', title: '体内外驱虫', subtitle: '每月按时', verified: true },
+    ],
+    requirements: [
+      '北京本地常住，能够保证每日早晚规律遛狗',
+      '出门必须佩戴牵引绳，办理合法养犬登记证',
+    ],
+  },
+  {
+    id: 'meiqiu',
+    name: '煤球',
+    species: 'cat',
+    breed: '田园黑猫',
+    age: '8个月',
+    gender: '女生',
+    shortGender: '母',
+    weight: '3.1 kg',
+    distance: '2.4 km',
+    distanceKm: 2.4,
+    imageUrl: PET_IMAGE_URLS.meiqiu,
+    gallery: [
+      PET_IMAGE_URLS.meiqiu,
+      PET_IMAGE_URLS.niangao,
+      PET_IMAGE_URLS.meiqiu,
+    ],
+    urgent: true,
+    urgentLabel: '爱蹭人 · 急寻领养',
+    healthBadge: '已疫苗',
+    neutered: false,
+    vaccinated: true,
+    dewormed: true,
+    summary: '毛发乌黑发亮，喜欢用头蹭人手心，夜间安静不吵闹。',
+    story:
+      '煤球是在公园灌木丛里被发现的小黑猫，虽然外表酷酷的，其实非常爱撒娇。只要蹲下就会主动跑过来踩奶，已接种完猫三联，达龄后救助站可协助安排优惠绝育。',
+    district: '朝阳区',
+    shelter: SHELTERS.sunshine,
+    healthAttributes: [
+      { icon: 'verified', title: '三联疫苗', subtitle: '已接种齐全', verified: true },
+      { icon: 'health_and_safety', title: '绝育预约', subtitle: '待达龄绝育', verified: false },
+      { icon: 'medical_services', title: '体内外驱虫', subtitle: '每月按时', verified: true },
+    ],
+    requirements: [
+      '北京本地稳定住所，全屋封窗且需签订适龄绝育协议',
+      '科学喂养，不喂食生冷高盐人类食物',
+    ],
+  },
+  {
+    id: 'naicha',
+    name: '奶茶',
+    species: 'dog',
+    breed: '金毛寻回犬',
+    age: '2岁',
+    gender: '女生',
+    shortGender: '母',
+    weight: '24.5 kg',
+    distance: '3.1 km',
+    distanceKm: 3.1,
+    imageUrl: PET_IMAGE_URLS.naicha,
+    gallery: [
+      PET_IMAGE_URLS.naicha,
+      WELCOME_HERO_IMAGE,
+      PET_IMAGE_URLS.naicha,
+    ],
+    urgent: false,
+    healthBadge: '已绝育',
+    neutered: true,
+    vaccinated: true,
+    dewormed: true,
+    summary: '温顺懂事的大暖女，从不护食，适合有陪伴时间的家庭。',
+    story:
+      '奶茶因原主人出国托付给庇护所重新找家，社会化程度极高，乘坐电梯、汽车都很安静，喜欢捡球游戏。希望能找到能给她充足空间与陪伴的新主人。',
+    district: '顺义区',
+    shelter: SHELTERS.zhaomu,
+    healthAttributes: [
+      { icon: 'verified', title: '联苗狂犬', subtitle: '已接种齐全', verified: true },
+      { icon: 'health_and_safety', title: '绝育手术', subtitle: '已完成恢复', verified: true },
+      { icon: 'medical_services', title: '体检报告', subtitle: '指标均健康', verified: true },
+    ],
+    requirements: [
+      '家庭全员同意养大型犬，具备足够活动空间',
+      '按时办理年度犬证及免疫，外出全程牵引',
+    ],
+  },
+  {
+    id: 'zhima',
+    name: '芝麻',
+    species: 'cat',
+    breed: '蓝猫串串',
+    age: '10个月',
+    gender: '男生',
+    shortGender: '公',
+    weight: '3.8 kg',
+    distance: '4.0 km',
+    distanceKm: 4.0,
+    imageUrl: PET_IMAGE_URLS.zhima,
+    gallery: [
+      PET_IMAGE_URLS.zhima,
+      PET_IMAGE_URLS.meiqiu,
+      PET_IMAGE_URLS.zhima,
+    ],
+    urgent: false,
+    healthBadge: '已疫苗',
+    neutered: false,
+    vaccinated: true,
+    dewormed: true,
+    summary: '圆脸厚毛性格稳重，喜欢晒太阳和逗猫棒，独立不黏人。',
+    story:
+      '芝麻是一只安静乖巧的小蓝猫，平时最喜欢在窗台阳光下打盹。适合上班族领养，独处时也很乖巧，下班回家会到门口迎接你。',
+    district: '东城区',
+    shelter: SHELTERS.warmHeart,
+    healthAttributes: [
+      { icon: 'verified', title: '三联疫苗', subtitle: '已接种齐全', verified: true },
+      { icon: 'health_and_safety', title: '绝育预约', subtitle: '可预约手术', verified: false },
+      { icon: 'medical_services', title: '体内外驱虫', subtitle: '每月按时', verified: true },
+    ],
+    requirements: [
+      '北京本地稳定住所，全屋阳台及窗户已封网',
+      '领养后需在三个月内完成绝育并发送回访反馈',
+    ],
+  },
+];
+
+export const INITIAL_FAVORITE_IDS: string[] = ['niangao', 'meiqiu', 'naicha', 'zhima'];
+
+export const INITIAL_APPLICATIONS: AdoptionApplication[] = [
+  {
+    id: 'app-1',
+    code: 'AD-20261208',
+    petId: 'niangao',
+    statusLabel: '待线下见面',
+    statusTone: 'warning',
+    currentStep: 3,
+    statusDescription: '阳光小院救助站已通过您的初审，建议预约本周六 14:00 线下互动见面。',
+    housing: '整租公寓 · 已安装金刚网封窗',
+    experience: '有两年科学养猫经验，居家办公时间较多，可每日陪伴喂养。',
+    submittedAt: '2026-12-08 10:24',
+    actionType: 'confirm-meeting',
+  },
+  {
+    id: 'app-2',
+    code: 'AD-20261129',
+    petId: 'doubao',
+    statusLabel: '机构初审中',
+    statusTone: 'neutral',
+    currentStep: 2,
+    statusDescription: '城市流浪动物之家正在核对您的居住环境说明，预计 24 小时内反馈结果。',
+    housing: '自有住房 · 朝阳区电梯公寓',
+    experience: '从小家中养过中型犬，熟悉牵引习惯与日常遛狗作息。',
+    submittedAt: '2026-11-29 18:15',
+    actionType: 'view-detail',
+  },
+];
+
+export const INITIAL_MESSAGE_THREADS: MessageThread[] = [
+  {
+    id: 'thread-niangao',
+    shelterId: 'shelter-sunshine',
+    shelterName: '阳光小院救助站',
+    shelterAvatar: SHELTER_AVATAR_IMAGE,
+    petId: 'niangao',
+    petName: '年糕',
+    unreadCount: 1,
+    messages: [
+      {
+        id: 'msg-1',
+        sender: 'staff',
+        senderName: '陈志远（救助站负责人）',
+        content:
+          '您好！您提交的「年糕」领养申请初审已经通过啦。年糕最近胃口很好，已经准备好三联疫苗本和绝育证明。建议您确认本周六 14:00 过来和它先互动熟悉一下。',
+        timestamp: '10:32',
+      },
+    ],
+  },
+  {
+    id: 'thread-doubao',
+    shelterId: 'shelter-city-home',
+    shelterName: '城市流浪动物之家',
+    shelterAvatar: SHELTER_AVATAR_IMAGE,
+    petId: 'doubao',
+    petName: '豆包',
+    unreadCount: 0,
+    messages: [
+      {
+        id: 'msg-2',
+        sender: 'staff',
+        senderName: '林晓（送养审核专员）',
+        content:
+          '您好，我们已经收到您关于「豆包」的领养申请（单号 AD-20261129），志愿者正在核对您的居住环境说明，如有疑问会随时在这里与您沟通。',
+        timestamp: '昨天 18:20',
+      },
+    ],
+  },
+];
+

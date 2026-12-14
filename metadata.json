@@ -1,0 +1,6 @@
+{
+  "name": "暖爪领养",
+  "description": "认证救助站 · 科学领养 — 用领养代替购买，遇见你的下一位家人",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
